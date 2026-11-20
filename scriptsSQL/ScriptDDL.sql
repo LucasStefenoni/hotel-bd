@@ -51,7 +51,6 @@ CREATE TABLE QUARTO
 CREATE TABLE RESERVA
 (
 	ID TIPO_ID,
-	Valor_Multa TIPO_MONETARIO,
 	Situacao VARCHAR(20) DEFAULT 'Reservado' NOT NULL,
 	Check_in DATE NOT NULL,
 	Check_out DATE NOT NULL,
@@ -70,7 +69,7 @@ CREATE TABLE RESERVA
 		ON DELETE CASCADE
 		ON UPDATE CASCADE,
 	CONSTRAINT chk_situacao
-	CHECK (Situacao IN ('Reservado', 'Andamento', 'Cancelado', 'Finalizado'))
+	CHECK (Situacao IN ('RESERVADO', 'EM ANDAMENTO', 'CANCELADO', 'FINALIZADO'))
 );
 
 CREATE TABLE CAMA
@@ -81,10 +80,8 @@ CREATE TABLE CAMA
 	Quarto_ID TIPO_ID,
 
 
-
-
 	CONSTRAINT chk_tipo_cama
-	CHECK (Tipo IN ('Viuva', 'Queen', 'King')),
+	CHECK (Tipo IN ('VIUVA', 'QUEEN', 'KING')),
 	CONSTRAINT pk_cama
 	PRIMARY KEY (N_Serie),
 	CONSTRAINT fk_cama_quarto
@@ -113,17 +110,18 @@ CREATE TABLE EstaEm
 CREATE TABLE CONTA
 (
 
-	ID TIPO_ID,
-	ID_Reserva TIPO_ID,
-	Pago TIPO_MONETARIO,
-	Fechado BOOLEAN NOT NULL,
+	Reserva_ID TIPO_ID,
+	Valor_Multa TIPO_MONETARIO,
+	Status VARCHAR(20),
 	
 	CONSTRAINT pk_conta
-	PRIMARY KEY (ID)
-	CONSTRAINT fk_id_reserva
-	FOREIGN KEY (ID_Reserva) REFERENCES RESERVA(ID)
+	PRIMARY KEY (Reserva_ID),
+	CONSTRAINT fk_reserva_ID
+	FOREIGN KEY (Reserva_ID) REFERENCES RESERVA(ID)
 		ON DELETE CASCADE
-		ON UPDATE CASCADE
+		ON UPDATE CASCADE,
+	CONSTRAINT chk_status_conta
+		CHECK(Status IN ('ABERTO', 'FECHADO', 'ESTORNADO', 'EM FECHAMENTO'))
 
 );
 
@@ -133,14 +131,13 @@ CREATE TABLE ITENS
 	Nome VARCHAR(255),
 	Valor TIPO_MONETARIO,
 	Origem VARCHAR(255) NOT NULL,
-	Data_Consumo DATE,
-	Hora_Consumo TIME,
-	Conta_ID TIPO_ID,
+	Data_Hora_Consumo TIMESTAMP,
+	Conta_Reserva_ID TIPO_ID,
 
 	CONSTRAINT pk_itens
 	PRIMARY KEY (ID),
 	CONSTRAINT fk_itens_conta
-	FOREIGN KEY (Conta_ID) REFERENCES CONTA(ID)
+	FOREIGN KEY (Conta_Reserva_ID) REFERENCES CONTA(Reserva_ID)
 		ON DELETE CASCADE
 		ON UPDATE CASCADE
 
@@ -150,18 +147,16 @@ CREATE TABLE PAGAMENTO
 (
 	ID TIPO_ID,
 	Valor TIPO_MONETARIO,
-	Tipo VARCHAR(10) NOT NULL,
-	Status VARCHAR(10) NOT NULL,
-	Data_Pag DATE,
-	Hora_Pag TIME,
-	Reserva_ID TIPO_ID NOT NULL,
-	Conta_ID TIPO_ID,
+	Forma VARCHAR(15) NOT NULL,
+	Tipo VARCHAR(15) NOT NULL,
+	Data_Hora_Pag TIMESTAMP,
+	Conta_Reserva_ID TIPO_ID NOT NULL,
 
 
+CONSTRAINT chk_pag_forma
+	CHECK (Forma IN ('CREDITO', 'DEBITO', 'DINHEIRO', 'PIX')),
 CONSTRAINT chk_pag_tipo
-	CHECK (Tipo IN ('Credito', 'Debito', 'Dinheiro')),
-CONSTRAINT chk_pag_status
-	CHECK (Status IN ('Aprovado', 'Pendente', 'Estornado')),
+	CHECK (Tipo IN ('ADIANTAMENTO', 'BONIFICACAO', 'NORMAL')),
 CONSTRAINT pk_pag
 	PRIMARY KEY (ID),
 CONSTRAINT fk_pag_reserva
