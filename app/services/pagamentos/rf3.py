@@ -10,7 +10,7 @@ async def rf3_atualizar_multa(
         data_cancelamento: datetime,
     ) -> None:
         sql = """
-            UPDATE reserva
+            UPDATE Conta
             SET valor_multa = valor_multa + (valor_reserva * 0.5)
             WHERE id = $1
               AND check_in >= $2
