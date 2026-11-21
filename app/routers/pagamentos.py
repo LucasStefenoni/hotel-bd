@@ -40,9 +40,22 @@ async def verificar_multa(
         date = date.today()
     )
 
-@router.get("/rf4-gerenciar-pagamentos")
-async def gerenciar_pagamentos(
-    #PARAMETROS
+@router.get("/rf8-buscar-pagamentos")
+async def buscar_pagamentos(
+    idpag: int | None = None,
+    idreserva: int | None = None,
+    tipo_pagamento: str | None = None,
+    forma_pagamento: str | None = None,
+    datahora_pagamento: date | None = None,
+    conn: asyncpg.Connection = Depends(get_conn),
 ):
-    #FAZER
-    return None
+    # Implement the logic for managing payments here
+    return await pagamentos.rf8_buscar_pagamentos(
+        conn=conn,
+        idpag = idpag,
+        idreserva = idreserva,
+        tipo_pagamento = tipo_pagamento,
+        forma_pagamento = forma_pagamento,
+        datahora_pagamento = datahora_pagamento
+
+    )
