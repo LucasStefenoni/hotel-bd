@@ -15,7 +15,7 @@ async def rf4_calcular_manutencao(
         FROM QUARTO AS Q
         LEFT JOIN RESERVA AS R
             ON Q.num_id = R.quarto_id
-            AND R.situacao IN ('finalizado', 'em andamento')
+            AND R.situacao IN ('FINALIZADO', 'EM ANDAMENTO')
         WHERE Q.num_id = $1
         GROUP BY Q.num_id
     """
@@ -42,8 +42,8 @@ async def rf4_calcular_manutencao(
 
     sql_update = """
         UPDATE QUARTO
-        SET data_man = $1
-        WHERE num_id = $2
+        SET DATA_MAN = $1
+        WHERE NUM_ID = $2
     """
 
     await conn.execute(sql_update, nova_data_man, quarto_id)
