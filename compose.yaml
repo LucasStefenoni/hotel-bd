@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: hotel
+      POSTGRES_USER: hotel
+      POSTGRES_PASSWORD: hotel_local
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - hotel_data:/var/lib/postgresql/data
+      - ./scriptsSQL/ScriptDDL.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./scriptsSQL/PopularDB.sql:/docker-entrypoint-initdb.d/02-dados.sql:ro
+
+volumes:
+  hotel_data:

@@ -1,30 +1,44 @@
-from numbers import Number
+from decimal import Decimal
 
 import asyncpg
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 
-async def rf2_valor_quarto(conn: asyncpg.Connection, user_id: int) -> Number | None:
+
+async def rf2_valor_quarto(conn: asyncpg.Connection, user_id: int) -> Decimal | None:
     sql = """
-            SELECT Preco_diaria, Check_in, Check_out
-            FROM RESERVA AS R JOIN QUARTO AS Q ON R.NUM_ID = Q.NUM_ID
-            WHERE NUM_ID = $1
-        """
-    row = await conn.fetchrow(sql, user_id)
-    if row is not None:
-        return row["Preco_diaria"] * (row["Check_in"] - row["Check_out"])
-    return None
-
-
-
-async def rf2_valor_saldo_devedor_sem_diaria(conn: asyncpg.Connection, user_id: int) -> Number | None:
-    sql = """
-    SELECT SUM(I.valor) AS Valores_itens, SUM(P.valor) AS Valores_pagamentos, C.Valor_multa
-    FROM Conta AS C join Item AS I ON C.Reserva_ID = I.Conta_Reserva_ID
-    JOIN Pagamento AS P ON C.Reserva_ID = P.Conta_Reserva_ID
-    WHERE Reserva_ID = $1 AND Status = 'Aberto'
+        SELECT q.preco_diaria * (r.check_out - r.check_in) AS valor_quarto
+        FROM reserva AS r
+        JOIN quarto AS q ON q.num_id = r.quarto_id
+        WHERE r.id = $1
     """
     row = await conn.fetchrow(sql, user_id)
-    if row is not None:
-        return row["Valores_itens"] - row["Valores_pagamentos"] + row["Valor_multa"]     
-    return None
+    if row is None:
+        return None
 
+    valor_quarto = row["valor_quarto"]
+    if valor_quarto is None:
+        raise HTTPException(status_code=409, detail="Quarto sem preço de diária cadastrado.")
+    return valor_quarto
+
+
+async def rf2_valor_saldo_devedor_sem_diaria(
+    conn: asyncpg.Connection, user_id: int
+) -> Decimal:
+    sql = """
+        SELECT c.valor_multa,
+               (SELECT SUM(i.valor) FROM itens AS i
+                WHERE i.conta_reserva_id = c.reserva_id) AS valores_itens,
+               (SELECT SUM(p.valor) FROM pagamento AS p
+                WHERE p.conta_reserva_id = c.reserva_id) AS valores_pagamentos
+        FROM conta AS c
+        WHERE c.reserva_id = $1 AND c.status IN ('ABERTO', 'ESTORNADO')
+    """
+    conta = await conn.fetchrow(sql, user_id)
+    zero = Decimal(0)
+    if conta is None:
+        return zero
+
+    valores_itens = conta["valores_itens"] or zero
+    valores_pagamentos = conta["valores_pagamentos"] or zero
+    valor_multa = conta["valor_multa"] or zero
+    return valores_itens - valores_pagamentos + valor_multa
