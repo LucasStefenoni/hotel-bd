@@ -1,9 +1,8 @@
 from fastapi import FastAPI
 
-app = FastAPI()
+from app.dependencies.db import lifespan
+from app.routers import pagamentos
 
+app = FastAPI(title="Sistema de Hotel", lifespan=lifespan)
 
-@app.get("/")
-async def root():
-    return {"message": "Hello World"}
-
+app.include_router(pagamentos.router)

@@ -1,9 +1,15 @@
 from datetime import date
 
 import asyncpg
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from app.dependencies.db import get_conn
 from app.services import pagamentos
+from app.services.pagamentos.rf2 import (
+    rf2_valor_quarto,
+    rf2_valor_saldo_devedor_sem_diaria,
+)
+from app.services.pagamentos.rf3 import rf3_atualizar_multa
+from app.services.pagamentos.rf8 import rf8_buscar_pagamentos
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -13,14 +19,11 @@ async def calcular_reserva(
     id: int,
     conn: asyncpg.Connection = Depends(get_conn),
 ):
-    valor_quarto = await pagamentos.rf2_valor_quarto(
-        conn=conn,
-        user_id = id
-    )
-    valor_pendente = await pagamentos.rf2_valor_saldo_devedor_sem_diaria(
-            conn=conn,
-            user_id = id
-    )
+    valor_quarto = await rf2_valor_quarto(conn=conn, user_id=id)
+    if valor_quarto is None:
+        raise HTTPException(status_code=404, detail="Reserva não encontrada.")
+
+    valor_pendente = await rf2_valor_saldo_devedor_sem_diaria(conn=conn, user_id=id)
     return {
         "user_id": id,
         "valor_quarto": valor_quarto,
@@ -33,11 +36,11 @@ async def calcular_reserva(
 async def verificar_multa(
     id: int,
     conn: asyncpg.Connection = Depends(get_conn),
-):  
-    return await pagamentos.rf3_atualizar_multa(
+) -> bool:
+    return await rf3_atualizar_multa(
         conn=conn,
-        user_id = id,
-        date = date.today()
+        reserva_id=id,
+        data_cancelamento=date.today(),
     )
 
 @router.get("/rf8-buscar-pagamentos")
@@ -50,7 +53,7 @@ async def buscar_pagamentos(
     conn: asyncpg.Connection = Depends(get_conn),
 ):
     # Implement the logic for managing payments here
-    return await pagamentos.rf8_buscar_pagamentos(
+    return await rf8_buscar_pagamentos(
         conn=conn,
         idpag = idpag,
         idreserva = idreserva,
