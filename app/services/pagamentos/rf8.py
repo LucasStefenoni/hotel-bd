@@ -77,20 +77,41 @@ async def rf8_inserir_pagamento(
     """
     await conn.execute(sql, idreserva, tipo_pagamento, forma_pagamento, datahora_pagamento)
 
-async def rf2_valor_saldo_devedor(conn: asyncpg.Connection, user_id: int) -> Number | None:
-    sql = """
-    SELECT SUM(I.valor) AS Valores_itens, SUM(P.valor) AS Valores_pagamentos, C.Valor_multa
-    FROM Conta AS C join Item AS I ON C.Reserva_ID = I.Conta_Reserva_ID
-    JOIN Pagamento AS P ON C.Reserva_ID = P.Conta_Reserva_ID
-    WHERE Reserva_ID = $1 AND Status = 'Aberto'
-    """
-    sql2 = """
-    SELECT Preco_diaria, Check_in, Check_out
-    FROM RESERVA AS R JOIN QUARTO AS Q ON R.NUM_ID = Q.NUM_ID
-    WHERE NUM_ID = $1
-    """
-    row = await conn.fetchrow(sql, user_id)
-    row2 = await conn.fetchrow(sql2, user_id)
+async def rf8_verificar_saldo_devedor(conn: asyncpg.Connection, reserva_id: int | None, hospede_id: int | None) -> Number | None:
+    if hospede_id is None and reserva_id is None:
+        raise HTTPException(status_code=400, detail="É necessário fornecer pelo menos um ID de hóspede ou ID de reserva.")
+
+    if reserva_id is not None:
+        sql = """
+            SELECT SUM(I.valor) AS Valores_itens, SUM(P.valor) AS Valores_pagamentos, C.Valor_multa
+            FROM Conta AS C join Item AS I ON C.Reserva_ID = I.Conta_Reserva_ID
+            JOIN Pagamento AS P ON C.Reserva_ID = P.Conta_Reserva_ID
+            WHERE Reserva_ID = $1 AND Status = 'Aberto'
+        """
+        sql2 = """
+            SELECT Preco_diaria, Check_in, Check_out
+            FROM RESERVA AS R JOIN QUARTO AS Q ON R.NUM_ID = Q.NUM_ID
+            WHERE NUM_ID = $1
+            """
+        row = await conn.fetchrow(sql, reserva_id)
+        row2 = await conn.fetchrow(sql2, reserva_id)
+        
+    if hospede_id is not None and reserva_id is None:
+        # seleciona a partir de hospede_id, ja que nao existe reserva_id
+        sql = """
+        SELECT SUM(I.valor) AS Valores_itens, SUM(P.valor) AS Valores_pagamentos, C.Valor_multa
+        FROM Conta AS C join Item AS I ON C.Reserva_ID = I.Conta_Reserva_ID
+        JOIN Pagamento AS P ON C.Reserva_ID = P.Conta_Reserva_ID
+        WHERE C.Reserva_ID = (SELECT Reserva_ID FROM Conta WHERE Hospede_ID = $1) AND Status = 'Aberto'
+        """
+        sql2 = """
+            SELECT Preco_diaria, Check_in, Check_out
+            FROM RESERVA AS R JOIN QUARTO AS Q ON R.NUM_ID = Q.NUM_ID
+            WHERE R.Reserva_ID = (SELECT Reserva_ID FROM Conta WHERE Hospede_ID = $1)
+            """
+        row = await conn.fetchrow(sql, hospede_id)
+        row2 = await conn.fetchrow(sql2, hospede_id)
+    
     if row is not None and row2 is not None:
         return row["Valores_itens"] - row["Valores_pagamentos"] + row["Valor_multa"] + row2["Preco_diaria"] * (row2["Check_in"] - row2["Check_out"])     
     return None
