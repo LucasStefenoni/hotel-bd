@@ -10,6 +10,7 @@ from app.services.pagamentos.rf2 import (
 )
 from app.services.pagamentos.rf3 import rf3_atualizar_multa
 from app.services.pagamentos.rf8 import rf8_buscar_pagamentos
+from app.services.pagamentos.rf8 import rf8_verificar_saldo_devedor
 
 router = APIRouter(prefix="/users", tags=["users"])
 
