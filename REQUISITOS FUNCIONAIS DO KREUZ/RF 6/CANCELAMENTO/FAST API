@@ -1,0 +1,50 @@
+#CÓDIGO COM O FAST API
+@app.post(
+    "/reservas/cancelar",
+    response_model=str,
+    summary="Cancela uma ou mais reservas por ID, período e/ou categoria"
+)
+def executar_cancelamento(dados: CancelamentoRequest):
+    conn = None
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CALL cancelar_reservas(
+                    %s::DATE,
+                    %s::DATE,
+                    %s::VARCHAR,
+                    %s::INT,
+                    %s::BOOLEAN
+                );
+                """,
+                (
+                    dados.data_inicio,
+                    dados.data_fim,
+                    dados.categoria,
+                    dados.reserva_id,
+                    dados.estornar,
+                )
+            )
+
+        conn.commit()
+        return "CANCELAMENTO PROCESSADO COM SUCESSO"
+
+    except psycopg2.errors.RaiseException as e:
+        if conn is not None:
+            conn.rollback()
+        MENSAGEM = e.diag.message_primary or str(e)
+        raise HTTPException(status_code=400, detail=mensagem)
+
+    except psycopg2.Error as e:
+        if conn is not None:
+            conn.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao executar cancelamento no banco de dados: {e.pgerror or str(e)}"
+        )
+
+    finally:
+        if conn is not None:
+            conn.close()

@@ -1,0 +1,59 @@
+CREATE OR REPLACE PROCEDURE realizar_checkin(
+    p_reserva_id TIPO_ID,
+    p_forma_pagamento VARCHAR(15)
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_quarto_id TIPO_ID;
+    v_situacao VARCHAR(20);
+    v_status_quarto VARCHAR(20);
+    v_valor_total TIPO_MONETARIO;
+    v_valor_pago TIPO_MONETARIO;
+    v_restante TIPO_MONETARIO;
+    v_novo_pag_id TIPO_ID;
+BEGIN
+    SELECT R.Quarto_ID, R.Situacao, Q.STATUS, ((R.Check_out - R.Check_in) * Q.Preco_diaria)
+    INTO v_quarto_id, v_situacao, v_status_quarto, v_valor_total
+    FROM RESERVA R
+    JOIN QUARTO Q ON Q.NUM_ID = R.Quarto_ID
+    WHERE R.ID = p_reserva_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'RESERVA NÃO ENCONTRADA';
+    END IF;
+
+    IF v_situacao <> 'RESERVADO' THEN
+        RAISE EXCEPTION 'CHECK-IN INVÁLIDO: A RESERVA % A RESERVA SE ENCONTRA EM: %.', p_reserva_id, v_situacao;
+    END IF;
+
+    IF v_status_quarto <> 'DISPONIVEL' THEN
+        RAISE EXCEPTION 'QUARTO % INDISPONÍVEL, STATUS: %', v_quarto_id, v_status_quarto;
+    END IF;
+
+    --CALCULA O RESTANTE DO VALOR A PAGAR
+    SELECT COALESCE(SUM(Valor), 0) INTO v_valor_pago
+    FROM PAGAMENTO
+    WHERE Conta_Reserva_ID = p_reserva_id;
+
+    v_restante := v_valor_total - v_valor_pago;
+
+    IF v_restante > 0 THEN
+        SELECT COALESCE(MAX(ID), 0) + 1 INTO v_novo_pag_id FROM PAGAMENTO;
+
+        INSERT INTO PAGAMENTO (ID, Valor, Forma, Tipo, Data_Hora_Pag, Conta_Reserva_ID)
+        VALUES (v_novo_pag_id, v_restante, p_forma_pagamento, 'NORMAL', CURRENT_TIMESTAMP, p_reserva_id);
+    END IF;
+
+    UPDATE RESERVA
+    SET Situacao = 'EM ANDAMENTO'
+    WHERE ID = p_reserva_id;
+
+    UPDATE QUARTO
+    SET STATUS = 'OCUPADO'
+    WHERE NUM_ID = v_quarto_id;
+END;
+$$;
+
+--EXMPLO DE CHAMADA
+-- CALL realizar_checkin(<id_reserva>, <forma de pagamento>);

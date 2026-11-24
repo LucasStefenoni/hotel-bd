@@ -1,0 +1,40 @@
+CREATE OR REPLACE PROCEDURE processar_naocomparecimento(
+    p_data_referencia DATE DEFAULT CURRENT_DATE
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    WITH reservas_noshow AS (
+        --CANCELAMENTO DAS RESERVAS CUJO O DIA DE CHECK-IN JÁ PASSOU O CLIENTE NÃO COMPARECEU 
+        UPDATE RESERVA
+        SET Situacao = 'CANCELADO'
+        WHERE Situacao = 'RESERVADO'
+          AND Check_in < p_data_referencia
+        RETURNING ID, Quarto_ID
+    ),
+    liberar_quartos AS (
+        --REALIZA A LIBERAÇÃO DOS QUARTOS RESERVADOS 
+        UPDATE QUARTO
+        SET STATUS = 'DISPONIVEL'
+        WHERE NUM_ID IN (SELECT Quarto_ID FROM reservas_noshow)
+          AND STATUS NOT IN ('OCUPADO', 'MANUTENCAO', 'LIMPEZA')
+    )
+    --ENCERRA A CONTA E REGISTRA OS 50% PAGOS, NESSE CASO, COMO MULTA
+    UPDATE CONTA C
+    SET Status = 'FECHADO',
+        Valor_Multa = COALESCE((
+            SELECT SUM(P.Valor)
+            FROM PAGAMENTO P
+            WHERE P.Conta_Reserva_ID = C.Reserva_ID
+              AND P.Tipo = 'ADIANTAMENTO'
+        ), 0)
+    WHERE C.Reserva_ID IN (SELECT ID FROM reservas_noshow)
+      AND C.Status <> 'ESTORNADO';
+END;
+$$;
+
+--EXEMPLOS DE USO
+--*OBS: PODE  RODAR ESSA VERIFICAÇÃO EM UMA DATA PRE ESTIPULADA OU NO DIA DE HOJE
+--CALL processar_naocomparecimento(); (usará a data atual) esse forma pemrite o uso
+--automatico dessa operação diária
+--CALL processar_naocomparecimento(<data>)

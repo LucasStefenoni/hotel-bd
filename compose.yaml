@@ -11,6 +11,7 @@ services:
       - hotel_data:/var/lib/postgresql/data
       - ./scriptsSQL/ScriptDDL.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./scriptsSQL/PopularDB.sql:/docker-entrypoint-initdb.d/02-dados.sql:ro
+      - ./scriptsSQL/RotinasKreuz.sql:/docker-entrypoint-initdb.d/03-rotinas-kreuz.sql:ro
 
 volumes:
   hotel_data:

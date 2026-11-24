@@ -1,0 +1,64 @@
+CREATE OR REPLACE PROCEDURE realizar_checkout(
+    p_reserva_id TIPO_ID,
+    p_forma_pagamento VARCHAR(15)
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_quarto_id TIPO_ID;
+    v_situacao VARCHAR(20);
+    v_valor_diarias TIPO_MONETARIO;
+    v_total_itens TIPO_MONETARIO;
+    v_total_pago TIPO_MONETARIO;
+    v_multa TIPO_MONETARIO;
+    v_saldo_final TIPO_MONETARIO;
+    v_novo_pag_id TIPO_ID;
+BEGIN
+    SELECT R.Quarto_ID, R.Situacao, ((R.Check_out - R.Check_in) * Q.Preco_diaria)
+    INTO v_quarto_id, v_situacao, v_valor_diarias
+    FROM RESERVA R
+    JOIN QUARTO Q ON Q.NUM_ID = R.Quarto_ID
+    WHERE R.ID = p_reserva_id;
+
+    IF NOT FOUND OR v_situacao <> 'EM ANDAMENTO' THEN
+        RAISE EXCEPTION 'CHECK-OUT INVALIDO, A RESERVA % ESTÁ EM ANDAMENTO', p_reserva_id;
+    END IF;
+
+    SELECT COALESCE(SUM(Valor), 0) INTO v_total_itens
+    FROM ITENS
+    WHERE Conta_Reserva_ID = p_reserva_id;
+
+	  SELECT COALESCE(SUM(Valor_Multa), 0) INTO v_multa
+		FROM CONTA
+		WHERE Reserva_ID = p_reserva_id;
+
+    SELECT COALESCE(SUM(Valor), 0) INTO v_total_pago
+    FROM PAGAMENTO
+    WHERE Conta_Reserva_ID = p_reserva_id;
+
+    v_saldo_final := (v_valor_diarias + v_total_itens + v_multa) - v_total_pago;
+
+    --REGISTRA O VALOR TOTAL DOS ITENS E EVENTUAIS MULTAS E JÁ REGISTRA NA TABELA PAGAMENTO 
+    IF v_saldo_final > 0 THEN
+        SELECT COALESCE(MAX(ID), 0) + 1 INTO v_novo_pag_id FROM PAGAMENTO;
+
+        INSERT INTO PAGAMENTO (ID, Valor, Forma, Tipo, Data_Hora_Pag, Conta_Reserva_ID)
+        VALUES (v_novo_pag_id, v_saldo_final, p_forma_pagamento, 'NORMAL', CURRENT_TIMESTAMP, p_reserva_id);
+    END IF;
+
+    UPDATE CONTA
+    SET Status = 'FECHADO'
+    WHERE Reserva_ID = p_reserva_id;
+
+    UPDATE RESERVA
+    SET Situacao = 'FINALIZADO'
+    WHERE ID = p_reserva_id;
+
+    --ENCAMINHAMENTO DO QUARTO PARA A LIMPEZA
+    UPDATE QUARTO
+    SET STATUS = 'LIMPEZA'
+    WHERE NUM_ID = v_quarto_id;
+END;
+$$;
+
+--CALL realizar_checkout(<id_reserva>, <forma de pagamento>);
