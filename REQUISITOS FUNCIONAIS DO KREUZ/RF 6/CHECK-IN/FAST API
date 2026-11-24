@@ -1,0 +1,83 @@
+#CÓDIGO COM FAST API
+import os
+from typing import Literal
+
+import psycopg2
+from fastapi import FastAPI, HTTPException, Path
+from pydantic import BaseModel
+
+app = FastAPI(
+    title="API de Gestão Hoteleira",
+    description="Rotina operacional de check-in de reservas."
+)
+
+DB_CONFIG = {
+    "host": os.getenv("DB_HOST", "localhost"),
+    "port": os.getenv("DB_PORT", "5432"),
+    "dbname": os.getenv("DB_NAME", "hotel"),
+    "user": os.getenv("DB_USER", "postgres"),
+    "password": os.getenv("DB_PASSWORD", "sua_senha"),
+}
+
+
+class CheckinRequest(BaseModel):
+    forma_pagamento: Literal["CREDITO", "DEBITO", "DINHEIRO", "PIX"]
+
+
+class RespostaCheckin(BaseModel):
+    MENSAGEM: str
+    ID_RESERVA: int
+    PAGAMENTO: str
+
+
+@app.post(
+    "/reservas/{reserva_id}/checkin",
+    response_model=RespostaCheckin,
+    summary="Realiza o check-in de uma reserva e quita o saldo restante das diárias"
+)
+def executar_checkin(
+    reserva_id: int = Path(..., gt=0, description="ID da reserva", examples=[101]),
+    dados: CheckinRequest = ...
+):
+    conn = None
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        with conn.cursor() as cur:
+            cur.execute(
+                "CALL realizar_checkin(%s, %s);",
+                (reserva_id, dados.forma_pagamento)
+            )
+
+        conn.commit()
+        return RespostaCheckin(
+            MENSAGEM="CHECK-IN FEITO COM SUCESSO.",
+            ID_RESERVA=reserva_id,
+            PAGAMENTO=dados.forma_pagamento
+        )
+
+    except psycopg2.errors.RaiseException as e:
+        if conn is not None:
+            conn.rollback()
+        mensagem = e.diag.message_primary or str(e)
+        status_code = 404 if "NÃO ENCONTRADA" in mensagem.upper() else 400
+        raise HTTPException(status_code=status_code, detail=mensagem)
+
+    except psycopg2.errors.ForeignKeyViolation as e:
+        if conn is not None:
+            conn.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=f"Violação de integridade (verifique se a CONTA da reserva já existe): {e.diag.message_primary or str(e)}"
+        )
+
+    except psycopg2.Error as e:
+        if conn is not None:
+            conn.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao executar check-in no banco de dados: {e.pgerror or str(e)}"
+        )
+
+    finally:
+        if conn is not None:
+            conn.close()
