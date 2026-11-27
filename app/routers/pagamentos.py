@@ -10,6 +10,7 @@ from app.services.pagamentos.rf2 import (
 )
 from app.services.pagamentos.rf3 import rf3_atualizar_multa
 from app.services.pagamentos.rf8 import rf8_buscar_pagamentos
+from app.services.pagamentos.rf8 import rf8_verificar_saldo_devedor
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -52,7 +53,7 @@ async def buscar_pagamentos(
     datahora_pagamento: date | None = None,
     conn: asyncpg.Connection = Depends(get_conn),
 ):
-    # Implement the logic for managing payments here
+    # implementação da lógica de busca de pagamentos com base nos parâmetros fornecidos
     return await rf8_buscar_pagamentos(
         conn=conn,
         idpag = idpag,
@@ -62,3 +63,14 @@ async def buscar_pagamentos(
         datahora_pagamento = datahora_pagamento
 
     )
+
+@router.get("/rf8-verificar-saldo-devedor")
+async def verificar_saldo_devedor(
+    hospede_id: int | None = None,
+    reserva_id: int | None = None,
+    conn: asyncpg.Connection = Depends(get_conn),
+):
+    saldo = await rf8_verificar_saldo_devedor(conn=conn, reserva_id=reserva_id, hospede_id=hospede_id)
+    if saldo is None:
+        raise HTTPException(status_code=404, detail="Saldo devedor não encontrado.")
+    return {"saldo_devedor": saldo}
