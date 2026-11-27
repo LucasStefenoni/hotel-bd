@@ -93,7 +93,7 @@ async def rf8_verificar_saldo_devedor(conn: asyncpg.Connection, reserva_id: int 
             SELECT Preco_diaria, Check_in, Check_out
             FROM RESERVA AS R JOIN QUARTO AS Q ON R.Quarto_ID = Q.NUM_ID
             WHERE R.ID = $1
-            """
+        """
         row = await conn.fetchrow(sql, reserva_id)
         row2 = await conn.fetchrow(sql2, reserva_id)
         
