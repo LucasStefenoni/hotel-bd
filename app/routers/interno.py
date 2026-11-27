@@ -11,6 +11,8 @@ from app.services.interno.rf7 import (
     rf7_consultar_quartos_periodo,
 )
 from app.services.interno.rf9 import rf9_taxa_media_ocupacao
+from app.services.interno.rf10 import rf10_tipos_quartos_mais_reservados
+from app.services.interno.rf11 import rf11_itens_mais_consumidos
 
 router = APIRouter(prefix="/interno", tags=["interno"])
 
@@ -97,3 +99,31 @@ async def taxa_media_ocupacao(
         "data_fim": data_fim,
         "taxa_ocupacao_percentual": taxa,
     }
+
+
+@router.get("/rf10-tipos-quartos-mais-reservados")
+async def tipos_quartos_mais_reservados(
+    data_inicio: date,
+    data_fim: date,
+    conn: asyncpg.Connection = Depends(get_conn),
+):
+    return await rf10_tipos_quartos_mais_reservados(
+        conn=conn,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+    )
+
+
+@router.get("/rf11-itens-mais-consumidos")
+async def itens_mais_consumidos(
+    data_inicio: date,
+    data_fim: date,
+    origem: str | None = None,
+    conn: asyncpg.Connection = Depends(get_conn),
+):
+    return await rf11_itens_mais_consumidos(
+        conn=conn,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        origem=origem,
+    )
