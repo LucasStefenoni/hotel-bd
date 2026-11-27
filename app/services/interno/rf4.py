@@ -11,7 +11,7 @@ async def rf4_calcular_manutencao(
         SELECT
             Q.num_id,
             COALESCE(SUM(R.check_out - R.check_in), 0) AS dias_usados,
-            MAX(R.check_out) AS 
+            MAX(R.check_out) AS ultimo_checkout
         FROM QUARTO AS Q
         LEFT JOIN RESERVA AS R
             ON Q.num_id = R.quarto_id
