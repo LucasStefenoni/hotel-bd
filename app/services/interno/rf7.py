@@ -2,23 +2,27 @@ from datetime import date
 import asyncpg
 from fastapi import HTTPException, status
 
+STATUS_VALIDOS = ["OCUPADO", "DISPONIVEL", "LIMPEZA", "MANUTENCAO"]
+
 async def rf7_atualizar_status(
     conn: asyncpg.Connection,
     quarto_id: int,
     novo_status: str,
 ) -> None:
+    novo_status = novo_status.upper()
+
+    if novo_status not in STATUS_VALIDOS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Status inválido. Use: OCUPADO, DISPONIVEL, LIMPEZA ou MANUTENCAO.",
+        )
+
     sql = """
         UPDATE QUARTO
         SET STATUS = $1
         WHERE NUM_ID = $2
     """
-    try:
-        resultado = await conn.execute(sql, novo_status.upper(), quarto_id)
-    except asyncpg.CheckViolationError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Status inválido. Use: OCUPADO, DISPONIVEL, LIMPEZA ou MANUTENCAO.",
-        )
+    resultado = await conn.execute(sql, novo_status, quarto_id)
 
     if resultado == "UPDATE 0":
         raise HTTPException(
