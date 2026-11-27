@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from app.dependencies.db import get_conn
-from app.services.quartos.rf1 import (
+from app.services.locacao.rf1 import (
     rf1_disponibilidade_atual,
     rf1_disponibilidade_periodo,
 )

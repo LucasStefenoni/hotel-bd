@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
 
 from app.dependencies.db import get_conn
-from app.services.reservas.rf5 import rf5_processar_naocomparecimento
-from app.services.reservas.rf6 import (
+from app.services.locacao.rf5 import rf5_processar_naocomparecimento
+from app.services.locacao.rf6 import (
     rf6_cancelar_reservas,
     rf6_consultar_reservas_periodo,
     rf6_realizar_checkin,
