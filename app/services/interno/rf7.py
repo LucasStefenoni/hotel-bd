@@ -85,7 +85,7 @@ async def rf7_consultar_quartos_periodo(
         sql = """
             SELECT *
             FROM QUARTO
-            WHERE STATUS <> 'MANUTENCAO'
+            WHERE STATUS = 'DISPONIVEL'
               AND (DATA_MAN IS NULL OR DATA_MAN NOT BETWEEN $1 AND $2)
               AND NUM_ID NOT IN (
                 SELECT Quarto_ID
