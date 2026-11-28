@@ -3,6 +3,8 @@ import asyncpg
 from fastapi import HTTPException, status
 
 STATUS_VALIDOS = ["OCUPADO", "DISPONIVEL", "LIMPEZA", "MANUTENCAO"]
+CATEGORIAS_VALIDAS = ["PADRAO", "PREMIUM", "PRESIDENCIAL"]
+
 
 async def rf7_atualizar_status(
     conn: asyncpg.Connection,
@@ -14,7 +16,7 @@ async def rf7_atualizar_status(
     if novo_status not in STATUS_VALIDOS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Status inválido. Use: OCUPADO, DISPONIVEL, LIMPEZA ou MANUTENCAO.",
+            detail=f"Status inválido. Use: {', '.join(STATUS_VALIDOS)}.",
         )
 
     sql = """
@@ -30,13 +32,27 @@ async def rf7_atualizar_status(
             detail=f"Quarto {quarto_id} não encontrado.",
         )
 
+
 async def rf7_consultar_quartos(
     conn: asyncpg.Connection,
     situacao: str | None = None,
     categoria: str | None = None,
 ) -> list[dict]:
-    situacao = situacao.upper() if situacao else None
-    categoria = categoria.upper() if categoria else None
+    if situacao is not None:
+        situacao = situacao.upper()
+        if situacao not in STATUS_VALIDOS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Situação inválida. Use: {', '.join(STATUS_VALIDOS)}.",
+            )
+
+    if categoria is not None:
+        categoria = categoria.upper()
+        if categoria not in CATEGORIAS_VALIDAS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Categoria inválida. Use: {', '.join(CATEGORIAS_VALIDAS)}.",
+            )
 
     sql = """
         SELECT *
@@ -47,6 +63,7 @@ async def rf7_consultar_quartos(
     """
     rows = await conn.fetch(sql, situacao, categoria)
     return [dict(r) for r in rows]
+
 
 async def rf7_consultar_quartos_periodo(
     conn: asyncpg.Connection,
@@ -62,7 +79,19 @@ async def rf7_consultar_quartos_periodo(
         )
 
     situacao = situacao.upper()
-    categoria = categoria.upper() if categoria else None
+    if situacao not in STATUS_VALIDOS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Situação inválida. Use: {', '.join(STATUS_VALIDOS)}.",
+        )
+
+    if categoria is not None:
+        categoria = categoria.upper()
+        if categoria not in CATEGORIAS_VALIDAS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Categoria inválida. Use: {', '.join(CATEGORIAS_VALIDAS)}.",
+            )
 
     if situacao == "LIMPEZA":
         return await rf7_consultar_quartos(conn, "LIMPEZA", categoria)
@@ -71,10 +100,11 @@ async def rf7_consultar_quartos_periodo(
         sql = """
             SELECT *
             FROM QUARTO
-            WHERE NUM_ID IN (
+            WHERE STATUS = 'OCUPADO'
+              AND NUM_ID IN (
                 SELECT Quarto_ID
                 FROM RESERVA
-                WHERE Situacao <> 'CANCELADO'
+                WHERE Situacao IN ('RESERVADO', 'EM ANDAMENTO')
                   AND Check_in <= $2
                   AND Check_out > $1
             )
@@ -90,26 +120,22 @@ async def rf7_consultar_quartos_periodo(
               AND NUM_ID NOT IN (
                 SELECT Quarto_ID
                 FROM RESERVA
-                WHERE Situacao <> 'CANCELADO'
+                WHERE Situacao IN ('RESERVADO', 'EM ANDAMENTO')
                   AND Check_in <= $2
                   AND Check_out > $1
             )
               AND Tipo_Quarto = COALESCE($3, Tipo_Quarto)
             ORDER BY NUM_ID
         """
-    elif situacao == "MANUTENCAO":
+    else:  # MANUTENCAO
         sql = """
             SELECT *
             FROM QUARTO
-            WHERE (DATA_MAN BETWEEN $1 AND $2 OR STATUS = 'MANUTENCAO')
+            WHERE STATUS = 'MANUTENCAO'
+              AND (DATA_MAN IS NULL OR DATA_MAN BETWEEN $1 AND $2)
               AND Tipo_Quarto = COALESCE($3, Tipo_Quarto)
             ORDER BY NUM_ID
         """
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Situação inválida. Use: OCUPADO, DISPONIVEL, LIMPEZA ou MANUTENCAO.",
-        )
 
     rows = await conn.fetch(sql, data_inicio, data_fim, categoria)
     return [dict(r) for r in rows]
