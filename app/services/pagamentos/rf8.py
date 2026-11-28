@@ -1,5 +1,5 @@
-from datetime import datetime
-from numbers import Number
+from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Optional
 import asyncpg
 
@@ -56,10 +56,13 @@ async def rf8_buscar_pagamentos(
 async def rf8_inserir_pagamento(
         conn: asyncpg.Connection,
         idreserva: int,
+        valor_pagamento: Decimal,
         tipo_pagamento: str,
         forma_pagamento: str,
-        datahora_pagamento: datetime,
+        datahora_pagamento: date,
     ) -> None:
+    forma_pagamento = forma_pagamento.strip().upper()
+    tipo_pagamento = tipo_pagamento.strip().upper()
     if forma_pagamento not in ["DINHEIRO", "CREDITO", "DEBITO", "PIX"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -72,7 +75,26 @@ async def rf8_inserir_pagamento(
             detail="Tipo de pagamento inválido. Os tipos válidos são: BONIFICACAO, NORMAL, ADIANTAMENTO.",
         )
     sql = """
-        INSERT INTO Pagamento (Conta_Reserva_ID, Tipo, Forma, Data_Hora_Pag)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO Pagamento (ID, Conta_Reserva_ID, Valor, Tipo, Forma, Data_Hora_Pag)
+        VALUES ($1, $2, $3, $4, $5, $6)
     """
-    await conn.execute(sql, idreserva, tipo_pagamento, forma_pagamento, datahora_pagamento)
+    async with conn.transaction():
+        if not await conn.fetchval("SELECT EXISTS (SELECT 1 FROM conta WHERE reserva_id = $1)", idreserva):
+            raise HTTPException(status_code=404, detail="Conta da reserva não encontrada.")
+        # O DDL não define sequência/default para ID. Serializa a geração do
+        # próximo identificador e o INSERT para evitar colisões entre pagamentos.
+        await conn.execute("LOCK TABLE pagamento IN EXCLUSIVE MODE")
+        ultimo_id = await conn.fetchval("SELECT MAX(ID) FROM pagamento")
+        if ultimo_id is None:
+            novo_id = 1
+        else:
+            novo_id = ultimo_id + 1
+        await conn.execute(
+            sql,
+            novo_id,
+            idreserva,
+            valor_pagamento,
+            tipo_pagamento,
+            forma_pagamento,
+            datetime.combine(datahora_pagamento, time.min),
+        )

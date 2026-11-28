@@ -53,17 +53,17 @@ test('PUT de status usa query e não inventa corpo JSON', async () => {
   finally { globalThis.fetch = originalFetch; }
 });
 
-test('inserção RF8 usa GET com os quatro parâmetros na query e não envia corpo', async () => {
+test('inserção RF8 envia valor com centavos e os demais parâmetros na query, sem corpo', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
-    assert.equal(url, '/api/users/rf8-inserir-pagamento?idreserva=900013&tipo_pagamento=ADIANTAMENTO&forma_pagamento=PIX&datahora_pagamento=2026-11-28');
+    assert.equal(url, '/api/users/rf8-inserir-pagamento?idreserva=900013&valor_pagamento=125.50&tipo_pagamento=ADIANTAMENTO&forma_pagamento=PIX&datahora_pagamento=2026-11-28');
     assert.equal(options.method, 'GET');
     assert.equal(options.body, undefined);
     assert.equal(options.cache, 'no-store');
     return new Response(JSON.stringify({ message: 'Pagamento inserido com sucesso.' }), { status: 200 });
   };
   try {
-    const response = await requestApi(operations.find(o => o.id === 'inserir-pagamento'), { idreserva: '900013', tipo_pagamento: 'ADIANTAMENTO', forma_pagamento: 'PIX', datahora_pagamento: '2026-11-28' });
+    const response = await requestApi(operations.find(o => o.id === 'inserir-pagamento'), { idreserva: '900013', valor_pagamento: '125.50', tipo_pagamento: 'ADIANTAMENTO', forma_pagamento: 'PIX', datahora_pagamento: '2026-11-28' });
     assert.deepEqual(response.data, { message: 'Pagamento inserido com sucesso.' });
   }
   finally { globalThis.fetch = originalFetch; }
