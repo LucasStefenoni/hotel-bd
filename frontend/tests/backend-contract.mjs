@@ -15,13 +15,12 @@ for (const operation of operations) {
   }
   assert.deepEqual(operation.fields.map(field => `${field.location ?? 'query'}:${field.name}`).sort(), fields.sort(), `${operation.id}: parâmetros correspondem à API`);
 }
-console.log('18 contratos de rotas conferidos com o OpenAPI real.');
+console.log('17 contratos de rotas conferidos com o OpenAPI real.');
 
 const samples = {
   'calcular-reserva': '?id=900013',
   'buscar-pagamentos': '?forma_pagamento=PIX',
   disponibilidade: '',
-  'disponibilidade-periodo': '?check_in=2026-11-27&check_out=2026-12-05',
   consultar: '?categoria=PREMIUM',
   quartos: '?situacao=DISPONIVEL&categoria=PADRAO',
   'quartos-periodo': '?data_inicio=2026-11-01&data_fim=2026-12-31&situacao=OCUPADO',
@@ -38,4 +37,4 @@ for (const operation of operations.filter(item => item.method === 'GET' && !item
 }
 assert.equal((await fetch(`${base}/users/rf2-calcular-reserva?id=2147483647`)).status, 404, 'RF2: reserva inexistente retorna 404');
 assert.ok(!schema.paths['/users/rf8-verificar-saldo-devedor'], 'A antiga consulta RF8 de saldo foi removida da API');
-console.log('10 consultas reais verificadas; nenhuma alteração enviada.');
+console.log('9 consultas reais verificadas; nenhuma alteração enviada.');

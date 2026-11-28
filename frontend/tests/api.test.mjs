@@ -87,11 +87,11 @@ test('erro de conexão e erro não JSON são apresentados sem dados fictícios',
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('RF3 é explicitamente mutável, mesmo sendo GET; as 18 operações têm identidade única', () => {
+test('RF3 é explicitamente mutável, mesmo sendo GET; as 17 operações têm identidade única', () => {
   const penalty = operations.find(o => o.id === 'verificar-multa');
   assert.equal(penalty.method, 'GET'); assert.equal(penalty.mutation, true);
-  assert.equal(operations.length, 18);
-  assert.equal(new Set(operations.map(o => `${o.module}/${o.id}`)).size, 18);
+  assert.equal(operations.length, 17);
+  assert.equal(new Set(operations.map(o => `${o.module}/${o.id}`)).size, 17);
 });
 
 test('RF8 de inserção exige revisão e substitui a consulta removida de saldo', () => {
