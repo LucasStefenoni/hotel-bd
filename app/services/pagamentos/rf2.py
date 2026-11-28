@@ -31,7 +31,16 @@ async def rf2_valor_saldo_devedor_sem_diaria(
                (SELECT SUM(p.valor) FROM pagamento AS p
                 WHERE p.conta_reserva_id = c.reserva_id) AS valores_pagamentos
         FROM conta AS c
-        WHERE c.reserva_id = $1 AND c.status IN ('ABERTO', 'ESTORNADO')
+        JOIN reserva AS r ON r.id = c.reserva_id
+        WHERE c.reserva_id = $1
+          AND (
+              c.status IN ('ABERTO', 'ESTORNADO')
+              OR (
+                  c.status = 'FECHADO'
+                  AND COALESCE(c.valor_multa, 0) > 0
+                  AND r.situacao = 'CANCELADO'
+              )
+          )
     """
     conta = await conn.fetchrow(sql, user_id)
     zero = Decimal(0)

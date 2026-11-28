@@ -10,7 +10,7 @@ async def rf3_atualizar_multa(
 ) -> bool:
     sql = """
         UPDATE conta AS c
-        SET valor_multa = valor_multa + q.preco_diaria * (r.check_out - r.check_in) * 0.5
+        SET valor_multa = COALESCE(c.valor_multa, 0) + q.preco_diaria * (r.check_out - r.check_in) * 0.5
         FROM reserva AS r
         JOIN quarto AS q ON q.num_id = r.quarto_id
         WHERE c.reserva_id = r.id
