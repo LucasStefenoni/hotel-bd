@@ -45,10 +45,10 @@ A documentação está em [http://localhost:5173/api/docs](http://localhost:5173
 - Datas, moedas e booleanos recebem somente formatação de exibição.
 - Respostas vazias, falhas HTTP/validação e indisponibilidade aparecem na interface. A última URL executada aparece junto ao resultado.
 - Alterações exigem revisão dos parâmetros antes do envio. RF3 e a inserção RF8 são tratados como alterações mesmo usando GET; não são chamados automaticamente nem repetidos pelo cliente.
-- As 18 operações expostas nos quatro roteadores estão disponíveis. RF8 inclui consulta e inserção de pagamentos; o saldo devedor é consultado pelo RF2.
+- As 17 operações expostas nos quatro roteadores estão disponíveis. RF8 inclui consulta e inserção de pagamentos; o saldo devedor é consultado pelo RF2.
 - Inserção RF8: `GET /users/rf8-inserir-pagamento`, com `idreserva`, `valor_pagamento`, `tipo_pagamento`, `forma_pagamento` e `datahora_pagamento` como query parameters obrigatórios. A data usa `YYYY-MM-DD`. O valor é obrigatório, em reais, com mínimo de R$ 0,01 e até duas casas decimais. É enviado em `valor_pagamento` e exibido como moeda na revisão.
 - Layout desktop a partir de 1180 px. Google Fonts é opcional, com fallback de sistema.
 
 Os contratos dos formulários estão em [operations.ts](./src/operations.ts), o transporte em [api.ts](./src/api.ts) e a apresentação em [main.tsx](./src/main.tsx).
 
-O teste de contratos exige a API e a carga de exemplo disponíveis; compara as 18 operações com o OpenAPI e executa 10 consultas reais. Os testes de transporte usam respostas simuladas, sem alterar o banco.
+O teste de contratos exige a API e a carga de exemplo disponíveis; compara as 17 operações com o OpenAPI e executa 9 consultas reais. Os testes de transporte usam respostas simuladas, sem alterar o banco.
