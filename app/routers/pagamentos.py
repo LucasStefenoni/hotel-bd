@@ -66,7 +66,7 @@ async def buscar_pagamentos(
 
 @router.get("/rf8-verificar-saldo-devedor")
 async def verificar_saldo_devedor(
-    hospede_id: int | None = None,
+    hospede_id: str | None = Query(default=None, pattern=r"^\d{11}$", description="CPF do hóspede responsável, com 11 dígitos"),
     reserva_id: int | None = None,
     conn: asyncpg.Connection = Depends(get_conn),
 ):
