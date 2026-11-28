@@ -77,43 +77,33 @@ async def rf8_inserir_pagamento(
     """
     await conn.execute(sql, idreserva, tipo_pagamento, forma_pagamento, datahora_pagamento)
 
-async def rf8_verificar_saldo_devedor(conn: asyncpg.Connection, reserva_id: int | None, hospede_id: int | None) -> Number | None:
+async def rf8_verificar_saldo_devedor(
+    conn: asyncpg.Connection,
+    reserva_id: int | None,
+    hospede_id: str | None,
+) -> Number | None:
     if hospede_id is None and reserva_id is None:
-        raise HTTPException(status_code=400, detail="É necessário fornecer pelo menos um ID de hóspede ou ID de reserva.")
-    # consulta por reserva_id se fornecido, caso contrario consulta por hospede_id
-    if reserva_id is not None:
-        sql = """
-            SELECT SUM(I.valor) AS Valores_itens, SUM(P.valor) AS Valores_pagamentos, C.Valor_multa
-            FROM Conta AS C join itens AS I ON C.Reserva_ID = I.Conta_Reserva_ID
-            JOIN Pagamento AS P ON C.Reserva_ID = P.Conta_Reserva_ID
-            WHERE Reserva_ID = $1 AND Status = 'ABERTO'
-            GROUP BY C.Reserva_ID
-        """
-        sql2 = """
-            SELECT Preco_diaria, Check_in, Check_out
-            FROM RESERVA AS R JOIN QUARTO AS Q ON R.Quarto_ID = Q.NUM_ID
-            WHERE R.ID = $1
-        """
-        row = await conn.fetchrow(sql, reserva_id)
-        row2 = await conn.fetchrow(sql2, reserva_id)
-        
-    # seleciona a partir de hospede_id, ja que nao existe reserva_id
-    if hospede_id is not None and reserva_id is None:
-        sql = """
-        SELECT SUM(I.valor) AS Valores_itens, SUM(P.valor) AS Valores_pagamentos, C.Valor_multa
-        FROM Conta AS C join itens AS I ON C.Reserva_ID = I.Conta_Reserva_ID
-        JOIN Pagamento AS P ON C.Reserva_ID = P.Conta_Reserva_ID
-        WHERE C.Reserva_ID = (SELECT Reserva_ID FROM Conta WHERE Hospede_ID = $1) AND Status = 'ABERTO'
-        GROUP BY C.Reserva_ID
-        """
-        sql2 = """
-            SELECT Preco_diaria, Check_in, Check_out
-            FROM RESERVA AS R JOIN QUARTO AS Q ON R.Quarto_ID = Q.NUM_ID
-            WHERE R.Reserva_ID = (SELECT Reserva_ID FROM Conta WHERE Hospede_ID = $1)
-            """
-        row = await conn.fetchrow(sql, hospede_id)
-        row2 = await conn.fetchrow(sql2, hospede_id)
-    
-    if row is not None and row2 is not None:
-        return row["Valores_itens"] - row["Valores_pagamentos"] + row["Valor_multa"] + row2["Preco_diaria"] * (row2["Check_in"] - row2["Check_out"])     
-    return None
+        raise HTTPException(
+            status_code=400,
+            detail="É necessário fornecer pelo menos um CPF de hóspede ou ID de reserva.",
+        )
+
+    # Agrega consumos e pagamentos separadamente para não multiplicar valores
+    # quando uma conta tem vários itens e vários pagamentos.
+    sql = """
+        SELECT SUM(
+            Q.preco_diaria * (R.check_out - R.check_in)
+            + COALESCE(C.valor_multa, 0)
+            + COALESCE((SELECT SUM(I.valor) FROM itens I
+                        WHERE I.conta_reserva_id = R.id), 0)
+            - COALESCE((SELECT SUM(P.valor) FROM pagamento P
+                        WHERE P.conta_reserva_id = R.id), 0)
+        ) AS saldo_devedor
+        FROM reserva R
+        JOIN quarto Q ON Q.num_id = R.quarto_id
+        JOIN conta C ON C.reserva_id = R.id
+        WHERE C.status = 'ABERTO'
+          AND (($1::INT IS NOT NULL AND R.id = $1)
+               OR ($1::INT IS NULL AND R.hosp_resp_cpf = $2::CHAR(11)))
+    """
+    return await conn.fetchval(sql, reserva_id, hospede_id)
