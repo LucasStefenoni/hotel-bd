@@ -1,44 +1,84 @@
 services:
   db:
     image: postgres:17
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: hotel
-      POSTGRES_USER: hotel
-      POSTGRES_PASSWORD: hotel_local
+      POSTGRES_DB: ${POSTGRES_DB:-hotel}
+      POSTGRES_USER: ${POSTGRES_USER:-hotel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hotel_local}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - hotel_data:/var/lib/postgresql/data
       - ./scriptsSQL/ScriptDDL.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./scriptsSQL/PopularDB.sql:/docker-entrypoint-initdb.d/02-dados.sql:ro
+    networks:
+      - hotel_net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hotel -d hotel"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-hotel} -d ${POSTGRES_DB:-hotel}"]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 10s
 
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://hotel:hotel_local@db:5432/hotel
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hotel}:${POSTGRES_PASSWORD:-hotel_local}@db:5432/${POSTGRES_DB:-hotel}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    networks:
+      - hotel_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
     ports:
-      - "127.0.0.1:5173:80"
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    networks:
+      - hotel_net
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo ""
+        echo "=========================================="
+        echo "  Hotel BD pronto!"
+        echo "  Frontend : http://localhost:${FRONTEND_PORT:-5173}"
+        echo "  API Docs : http://localhost:${API_PORT:-8000}/docs"
+        echo "  Swagger  : http://localhost:${FRONTEND_PORT:-5173}/api/docs"
+        echo "  Postgres : 127.0.0.1:${DB_PORT:-5433}"
+        echo "=========================================="
+        echo ""
+        exec /docker-entrypoint.sh nginx -g "daemon off;"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 5s
+
+networks:
+  hotel_net:
+    driver: bridge
 
 volumes:
   hotel_data:
