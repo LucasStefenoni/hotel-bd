@@ -11,7 +11,6 @@ services:
       - hotel_data:/var/lib/postgresql/data
       - ./scriptsSQL/ScriptDDL.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./scriptsSQL/PopularDB.sql:/docker-entrypoint-initdb.d/02-dados.sql:ro
-      - ./scriptsSQL/RotinasKreuz.sql:/docker-entrypoint-initdb.d/03-rotinas-kreuz.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hotel -d hotel"]
       interval: 5s
@@ -27,6 +26,19 @@ services:
       DATABASE_URL: postgresql://hotel:hotel_local@db:5432/hotel
     ports:
       - "127.0.0.1:8000:8000"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   hotel_data:

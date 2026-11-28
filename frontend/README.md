@@ -8,11 +8,21 @@ Na raiz do repositório, com Docker disponível:
 
 ```sh
 docker compose up -d --build
-npm --prefix frontend install
+```
+
+Abra [http://localhost:5173](http://localhost:5173). O Compose sobe banco, API e frontend; o build React é servido pelo Nginx, sem precisar instalar Node.js na máquina. Depois de alterar o frontend, execute novamente o comando com `--build`.
+
+### Desenvolvimento local com recarga automática
+
+Para usar o Vite fora do Docker, suba somente banco e API e instale as dependências locais:
+
+```sh
+docker compose up -d --build db api
+npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Abra o endereço impresso pelo Vite. Para verificar tipos e gerar a distribuição:
+Se o frontend do Docker já estiver rodando, pare-o com `docker compose stop frontend` para liberar a porta 5173. Abra o endereço impresso pelo Vite. Para verificar tipos e gerar a distribuição:
 
 ```sh
 npm --prefix frontend run build
@@ -22,9 +32,11 @@ npm --prefix frontend run test:backend
 
 ## Conexão com a API
 
-O navegador usa `/api`. O proxy de desenvolvimento e de `vite preview`, configurado em [vite.config.ts](./vite.config.ts), remove esse prefixo e encaminha ao FastAPI em `http://127.0.0.1:8000`. Não é necessário liberar CORS. Para outro endereço, copie [.env.example](./.env.example) para `.env.local`, configure `HOTEL_API_TARGET` e reinicie o Vite.
+O navegador usa `/api`. No Docker, o [nginx.conf](./nginx.conf) remove esse prefixo e encaminha ao FastAPI em `http://api:8000` pela rede interna do Compose. Não é necessário liberar CORS nem configurar `HOTEL_API_TARGET` para os containers.
 
-Um servidor que hospede o build estático de `dist/` precisa configurar o mesmo proxy para o FastAPI. O proxy do Vite não faz parte dos arquivos estáticos. A documentação está em `/api/docs`, e o documento OpenAPI em `/openapi.json` também é encaminhado à API para carregar o Swagger.
+No desenvolvimento local, o proxy de desenvolvimento e de `vite preview`, configurado em [vite.config.ts](./vite.config.ts), encaminha à API em `http://127.0.0.1:8000`. Para outro endereço, copie [.env.example](./.env.example) para `.env.local`, configure `HOTEL_API_TARGET` e reinicie o Vite. O proxy do Vite não faz parte dos arquivos estáticos.
+
+A documentação está em [http://localhost:5173/api/docs](http://localhost:5173/api/docs), e o documento OpenAPI em `/openapi.json` também é encaminhado à API para carregar o Swagger.
 
 ## Comportamento
 
