@@ -9,7 +9,7 @@ const labels: Record<string, string> = {
   total_reservas: 'Reservas', quantidade_consumida: 'Quantidade consumida', valor_total: 'Valor total',
   data_inicio: 'Início', data_fim: 'Fim', taxa_ocupacao_percentual: 'Taxa de ocupação',
   nova_data_manutencao: 'Próxima manutenção', limite_dias_uso: 'Limite de dias de uso',
-  data_referencia: 'Data de referência', novo_status: 'Novo status', detail: 'Mensagem',
+  data_referencia: 'Data de referência', novo_status: 'Novo status', detail: 'Mensagem', message: 'Mensagem',
   valor_total_diárias: 'Total das diárias', itens_consumidos: 'Consumos', total_pago: 'Total pago',
 };
 const label = (key: string) => labels[key.toLowerCase()] ?? key.replaceAll('_', ' ');

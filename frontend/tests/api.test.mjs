@@ -53,13 +53,26 @@ test('PUT de status usa query e não inventa corpo JSON', async () => {
   finally { globalThis.fetch = originalFetch; }
 });
 
-test('CPF mantém zeros iniciais e mensagem de validação vem da API', async () => {
+test('inserção RF8 usa GET com os quatro parâmetros na query e não envia corpo', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async url => {
-    assert.equal(url, '/api/users/rf8-verificar-saldo-devedor?hospede_id=00000000013');
-    return new Response(JSON.stringify({ detail: [{ loc: ['query', 'hospede_id'], msg: 'CPF inválido' }] }), { status: 422 });
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/users/rf8-inserir-pagamento?idreserva=900013&tipo_pagamento=ADIANTAMENTO&forma_pagamento=PIX&datahora_pagamento=2026-11-28');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.body, undefined);
+    assert.equal(options.cache, 'no-store');
+    return new Response(JSON.stringify({ message: 'Pagamento inserido com sucesso.' }), { status: 200 });
   };
-  try { await assert.rejects(requestApi(operations.find(o => o.id === 'saldo-devedor'), { hospede_id: '00000000013' }), /HTTP 422.*CPF inválido/); }
+  try {
+    const response = await requestApi(operations.find(o => o.id === 'inserir-pagamento'), { idreserva: '900013', tipo_pagamento: 'ADIANTAMENTO', forma_pagamento: 'PIX', datahora_pagamento: '2026-11-28' });
+    assert.deepEqual(response.data, { message: 'Pagamento inserido com sucesso.' });
+  }
+  finally { globalThis.fetch = originalFetch; }
+});
+
+test('erros de validação do pagamento preservam a mensagem da API', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: [{ loc: ['query', 'datahora_pagamento'], msg: 'Data inválida' }] }), { status: 422 });
+  try { await assert.rejects(requestApi(operations.find(o => o.id === 'inserir-pagamento'), {}), /HTTP 422.*datahora_pagamento.*Data inválida/); }
   finally { globalThis.fetch = originalFetch; }
 });
 
@@ -79,4 +92,14 @@ test('RF3 é explicitamente mutável, mesmo sendo GET; as 18 operações têm id
   assert.equal(penalty.method, 'GET'); assert.equal(penalty.mutation, true);
   assert.equal(operations.length, 18);
   assert.equal(new Set(operations.map(o => `${o.module}/${o.id}`)).size, 18);
+});
+
+test('RF8 de inserção exige revisão e substitui a consulta removida de saldo', () => {
+  const insert = operations.find(o => o.id === 'inserir-pagamento');
+  assert.equal(insert.method, 'GET');
+  assert.equal(insert.mutation, true);
+  assert.ok(insert.confirmation);
+  assert.ok(insert.fields.every(field => field.required));
+  assert.ok(!operations.some(o => o.path.includes('rf8-verificar-saldo-devedor')));
+  assert.ok(operations.some(o => o.rf === 'RF2' && o.id === 'calcular-reserva'));
 });

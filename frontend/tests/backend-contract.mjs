@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { operations } from '../src/operations.ts';
 
-// Requer a API local em execução. Somente consultas; RF3 é excluído por gravar multa.
+// Requer a API local em execução. Somente consultas; RF3 e a inserção RF8 são excluídos por alterarem dados.
 const base = process.env.HOTEL_TEST_API_URL || 'http://127.0.0.1:8000';
 const schema = await fetch(`${base}/openapi.json`).then(response => response.json());
 for (const operation of operations) {
@@ -20,7 +20,6 @@ console.log('18 contratos de rotas conferidos com o OpenAPI real.');
 const samples = {
   'calcular-reserva': '?id=900013',
   'buscar-pagamentos': '?forma_pagamento=PIX',
-  'saldo-devedor': '?reserva_id=900013',
   disponibilidade: '',
   'disponibilidade-periodo': '?check_in=2026-11-27&check_out=2026-12-05',
   consultar: '?categoria=PREMIUM',
@@ -37,9 +36,6 @@ for (const operation of operations.filter(item => item.method === 'GET' && !item
   assert.ok(data !== undefined, operation.id);
   console.log(`HTTP 200 · ${operation.rf} · ${operation.path}`);
 }
-const byReservation = await fetch(`${base}/users/rf8-verificar-saldo-devedor?reserva_id=900013`).then(r => r.json());
-const byCpf = await fetch(`${base}/users/rf8-verificar-saldo-devedor?hospede_id=00000000013`).then(r => r.json());
-assert.deepEqual(byReservation, byCpf, 'RF8 consulta a mesma conta por reserva e por CPF');
-assert.equal((await fetch(`${base}/users/rf8-verificar-saldo-devedor?hospede_id=13`)).status, 422, 'CPF sem os 11 dígitos é rejeitado');
-assert.equal((await fetch(`${base}/users/rf8-verificar-saldo-devedor?reserva_id=2147483647`)).status, 404, 'Reserva inexistente retorna 404');
-console.log('11 consultas reais e regressões de saldo/CPF verificadas; nenhuma alteração enviada.');
+assert.equal((await fetch(`${base}/users/rf2-calcular-reserva?id=2147483647`)).status, 404, 'RF2: reserva inexistente retorna 404');
+assert.ok(!schema.paths['/users/rf8-verificar-saldo-devedor'], 'A antiga consulta RF8 de saldo foi removida da API');
+console.log('10 consultas reais verificadas; nenhuma alteração enviada.');
