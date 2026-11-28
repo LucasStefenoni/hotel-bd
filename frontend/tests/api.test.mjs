@@ -57,7 +57,7 @@ test('inserção RF8 envia valor com centavos e os demais parâmetros na query, 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     assert.equal(url, '/api/users/rf8-inserir-pagamento?idreserva=900013&valor_pagamento=125.50&tipo_pagamento=ADIANTAMENTO&forma_pagamento=PIX&datahora_pagamento=2026-11-28');
-    assert.equal(options.method, 'GET');
+    assert.equal(options.method, 'POST');
     assert.equal(options.body, undefined);
     assert.equal(options.cache, 'no-store');
     return new Response(JSON.stringify({ message: 'Pagamento inserido com sucesso.' }), { status: 200 });
@@ -87,16 +87,16 @@ test('erro de conexão e erro não JSON são apresentados sem dados fictícios',
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('RF3 é explicitamente mutável, mesmo sendo GET; as 17 operações têm identidade única', () => {
+test('RF3 usa POST para alterar dados; as 17 operações têm identidade única', () => {
   const penalty = operations.find(o => o.id === 'verificar-multa');
-  assert.equal(penalty.method, 'GET'); assert.equal(penalty.mutation, true);
+  assert.equal(penalty.method, 'POST'); assert.equal(penalty.mutation, true);
   assert.equal(operations.length, 17);
   assert.equal(new Set(operations.map(o => `${o.module}/${o.id}`)).size, 17);
 });
 
 test('RF8 de inserção exige revisão e substitui a consulta removida de saldo', () => {
   const insert = operations.find(o => o.id === 'inserir-pagamento');
-  assert.equal(insert.method, 'GET');
+  assert.equal(insert.method, 'POST');
   assert.equal(insert.mutation, true);
   assert.ok(insert.confirmation);
   assert.ok(insert.fields.every(field => field.required));

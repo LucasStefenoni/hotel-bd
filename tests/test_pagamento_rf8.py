@@ -48,7 +48,7 @@ class InserirPagamentoTests(unittest.IsolatedAsyncioTestCase):
             "datahora_pagamento": "2026-11-28",
         }
         params.update(overrides)
-        return await self.client.get("/users/rf8-inserir-pagamento", params=params)
+        return await self.client.post("/users/rf8-inserir-pagamento", params=params)
 
     async def test_valores_informados_pelo_usuario(self):
         previous_max = (await self.conn.fetchval("SELECT MAX(id) FROM pagamento")) or 0
@@ -83,6 +83,18 @@ class InserirPagamentoTests(unittest.IsolatedAsyncioTestCase):
     async def test_conta_inexistente(self):
         response = await self.insert(idreserva=2147483647)
         self.assertEqual(response.status_code, 404, response.text)
+
+    async def test_get_nao_executa_operacoes_de_escrita(self):
+        for path in ("/users/rf8-inserir-pagamento", "/users/rf3-verificar-multa"):
+            response = await self.client.get(path)
+            self.assertEqual(response.status_code, 405, response.text)
+
+    async def test_multa_aceita_post(self):
+        response = await self.client.post(
+            "/users/rf3-verificar-multa", params={"id": 2147483647}
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertFalse(response.json())
 
     async def test_primeiro_pagamento_recebe_id_um(self):
         # A tabela temporária vazia esconde a real somente nesta conexão.

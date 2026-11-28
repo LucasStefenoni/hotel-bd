@@ -33,7 +33,7 @@ async def calcular_reserva(
     }
 
 
-@router.get("/rf3-verificar-multa")
+@router.post("/rf3-verificar-multa")
 async def verificar_multa(
     id: int,
     conn: asyncpg.Connection = Depends(get_conn),
@@ -64,7 +64,7 @@ async def buscar_pagamentos(
 
     )
 
-@router.get("/rf8-inserir-pagamento")
+@router.post("/rf8-inserir-pagamento")
 async def inserir_pagamento(
     idreserva: int,
     valor_pagamento: Annotated[Decimal, Query(gt=0, max_digits=15, decimal_places=2)],
