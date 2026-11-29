@@ -87,6 +87,9 @@ LEFT JOIN CONTA C ON C.Reserva_ID = R.ID
 WHERE ($1::DATE IS NULL OR R.Check_out > $1::DATE)
   AND ($2::DATE IS NULL OR R.Check_in < $2::DATE)
   AND ($3::VARCHAR IS NULL OR Q.Tipo_Quarto = $3::VARCHAR)
+  AND ($4::INT IS NULL OR R.ID = $4::INT)
+  AND ($5::VARCHAR IS NULL OR H.Nome ILIKE '%' || $5::VARCHAR || '%')
+  AND ($6::VARCHAR IS NULL OR R.Situacao = $6::VARCHAR)
 ORDER BY R.Check_in ASC;
 """
 
@@ -261,9 +264,12 @@ async def rf6_realizar_checkout(
 
 async def rf6_consultar_reservas_periodo(
     conn: asyncpg.Connection,
-    data_inicio: date | None,
-    data_fim: date | None,
-    categoria: str | None,
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
+    categoria: str | None = None,
+    reserva_id: int | None = None,
+    hospede: str | None = None,
+    situacao: str | None = None,
 ) -> list[dict]:
     if (
         data_inicio is not None
@@ -275,12 +281,19 @@ async def rf6_consultar_reservas_periodo(
             detail="ERRO: DATA DO CHECK-IN MAIOR QUE A DATA DO CHEK-OUT",
         )
 
+    hospede_filtro = hospede.strip() if hospede else None
+    if hospede_filtro == "":
+        hospede_filtro = None
+
     try:
         rows = await conn.fetch(
             QUERY_CONSULTAR_RESERVAS_PERIODO,
             data_inicio,
             data_fim,
             categoria,
+            reserva_id,
+            hospede_filtro,
+            situacao,
         )
         return [dict(row) for row in rows]
     except asyncpg.PostgresError as exc:

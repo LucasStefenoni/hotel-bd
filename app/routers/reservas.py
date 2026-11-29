@@ -157,9 +157,24 @@ async def executar_checkout(
 @router.get(
     "/periodo",
     response_model=list[ReservaPeriodo],
-    summary="Consulta reservas filtrando por período e/ou categoria",
+    summary="Consulta reservas filtrando por ID, hóspede, situação, período e/ou categoria",
 )
 async def consultar_reservas_por_periodo(
+    reserva_id: int | None = Query(
+        default=None,
+        gt=0,
+        description="ID da reserva (opcional)",
+        examples=[900013],
+    ),
+    hospede: str | None = Query(
+        default=None,
+        description="Nome do hóspede responsável (busca parcial, opcional)",
+        examples=["Ana"],
+    ),
+    situacao: Literal["RESERVADO", "EM ANDAMENTO", "CANCELADO", "FINALIZADO"] | None = Query(
+        default=None,
+        description="Situação da reserva (opcional)",
+    ),
     data_inicio: date | None = Query(
         default=None,
         description="Data inicial do período (YYYY-MM-DD)",
@@ -181,4 +196,7 @@ async def consultar_reservas_por_periodo(
         data_inicio=data_inicio,
         data_fim=data_fim,
         categoria=categoria,
+        reserva_id=reserva_id,
+        hospede=hospede,
+        situacao=situacao,
     )
