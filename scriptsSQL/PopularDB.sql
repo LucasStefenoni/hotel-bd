@@ -15,7 +15,8 @@
 --
 -- ESCOLHAS DA MASSA DE TESTE
 -- * Exatamente 30 linhas por tabela; portanto, 30 camas para os 30 quartos.
--- * 12 reservas finalizadas, 6 em andamento, 6 futuras e 6 canceladas.
+-- * 12 reservas finalizadas, 6 em andamento, 6 reservadas e 6 canceladas.
+--   Das reservadas, 900019 tem check-in hoje e 900021 venceu ontem (RF5).
 -- * 24 responsáveis + 6 acompanhantes; os responsáveis também constam em
 --   EstaEm nas reservas não canceladas. Não devem ser contados em dobro.
 -- * As 6 canceladas reutilizam responsáveis já cadastrados e foram canceladas
@@ -25,6 +26,14 @@
 -- * Tudo incluso: o consumo fica registrado com valor nominal, mas sua cobrança
 --   adicional é zero. Nenhum acréscimo de pacote foi definido nos requisitos.
 -- * Contas finalizadas quitadas; contas abertas/em fechamento com saldo positivo.
+-- * RF1/RF7: quartos disponíveis, ocupados, em manutenção e em limpeza.
+-- * RF2/RF6/RF8: checkout 900017 hoje, diárias pagas e R$ 8,50 de consumo pendente;
+--   check-in 900019 hoje com R$ 650,00 de diárias a pagar; pagamentos nas quatro
+--   formas e nos três tipos (700022 é BONIFICACAO). 900020/900022 permitem cancelar
+--   com/sem estorno; 900025 permite aplicar a multa do RF3 (check-in previsto hoje).
+-- * RF4: quarto 104 com histórico de uso; 210/301 com manutenção nos próximos dias.
+-- * RF9/RF10: reservas de todas as categorias entre CURRENT_DATE - 42 e +24.
+-- * RF11: nomes repetidos na mesma origem, inclusive nos últimos sete dias.
 -- * Nomes, endereços, telefones, CPFs e CEPs são dados de teste. Os identificadores
 --   têm o formato exigido pelo DDL, sem pretensão de validade documental/postal.
 --
@@ -33,8 +42,8 @@
 --   são demonstrados pela consulta de conferência, não por colunas inventadas.
 -- * A tarifa contratada não é guardada em RESERVA. Os totais aqui usam o preço
 --   de QUARTO e não preservariam o histórico caso esse preço mudasse depois.
--- * Não existe data de cancelamento. Além disso, "no mesmo dia" não esclarece
---   a data de comparação. Por isso não há exemplo de multa de 50% nesta carga.
+-- * Não existe data de cancelamento. A carga não pré-aplica multas; a reserva
+--   cancelada 900025 permite testar a rotina de multa de 50% exposta no front end.
 -- * Endereço: são preenchidos Rua, Numero e CEP, os campos existentes no DDL.
 -- * PAGAMENTO permite conta nula no DDL, mas todos os 30 exemplos têm conta.
 --
@@ -159,8 +168,8 @@ VALUES
     (207, 'DISPONIVEL', CURRENT_DATE + 107, 2, 2, 1, 950.00, 'PREMIUM', FALSE, FALSE),
     (208, 'DISPONIVEL', CURRENT_DATE + 108, 2, 2, 1, 1000.00, 'PREMIUM', TRUE, FALSE),
     (209, 'DISPONIVEL', CURRENT_DATE + 109, 2, 2, 1, 1050.00, 'PREMIUM', FALSE, FALSE),
-    (210, 'MANUTENCAO', CURRENT_DATE + 110, 2, 2, 1, 1100.00, 'PREMIUM', TRUE, FALSE),
-    (301, 'MANUTENCAO', CURRENT_DATE + 111, 3, 2, 1, 1800.00, 'PRESIDENCIAL', FALSE, FALSE),
+    (210, 'MANUTENCAO', CURRENT_DATE + 2, 2, 2, 1, 1100.00, 'PREMIUM', TRUE, FALSE),
+    (301, 'MANUTENCAO', CURRENT_DATE + 3, 3, 2, 1, 1800.00, 'PRESIDENCIAL', FALSE, FALSE),
     (302, 'MANUTENCAO', CURRENT_DATE + 112, 3, 2, 1, 1900.00, 'PRESIDENCIAL', FALSE, TRUE),
     (303, 'MANUTENCAO', CURRENT_DATE + 113, 3, 2, 1, 2000.00, 'PRESIDENCIAL', FALSE, FALSE),
     (304, 'MANUTENCAO', CURRENT_DATE + 114, 3, 2, 1, 2100.00, 'PRESIDENCIAL', FALSE, TRUE),
@@ -209,10 +218,11 @@ VALUES
 
 -- 5. RESERVA: 30 registros
 -- 900001-900012: finalizadas; 900013-900018: em andamento;
--- 900019-900024: futuras; 900025-900030: canceladas antecipadamente.
+-- 900019: check-in hoje; 900021: não comparecimento (check-in ontem);
+-- 900020/900022-900024: futuras; 900025-900030: canceladas antecipadamente.
 -- Os quartos 307-310 tiveram checkout hoje e estão em limpeza.
--- As canceladas são cenários de cancelamento antecipado, em dia distinto
--- da contratação e do check-in, sem multa. O DDL não guarda essas datas.
+-- Canceladas sem multa pré-aplicada; 900025 tem check-in previsto para hoje,
+-- e as demais têm check-in futuro, permitindo testar a rotina do RF3.
 INSERT INTO RESERVA
     (ID, Situacao, Check_in, Check_out, Tudo_incluso, Hosp_Resp_CPF, Quarto_ID)
 VALUES
@@ -234,13 +244,13 @@ VALUES
     (900016, 'EM ANDAMENTO', CURRENT_DATE - 4, CURRENT_DATE + 5, TRUE, '00000000016', 204),
     (900017, 'EM ANDAMENTO', CURRENT_DATE - 3, CURRENT_DATE, FALSE, '00000000017', 205),
     (900018, 'EM ANDAMENTO', CURRENT_DATE - 4, CURRENT_DATE, TRUE, '00000000018', 206),
-    (900019, 'RESERVADO', CURRENT_DATE + 7, CURRENT_DATE + 10, FALSE, '00000000019', 101),
+    (900019, 'RESERVADO', CURRENT_DATE, CURRENT_DATE + 3, FALSE, '00000000019', 101),
     (900020, 'RESERVADO', CURRENT_DATE + 10, CURRENT_DATE + 14, TRUE, '00000000020', 102),
-    (900021, 'RESERVADO', CURRENT_DATE + 13, CURRENT_DATE + 15, FALSE, '00000000021', 103),
+    (900021, 'RESERVADO', CURRENT_DATE - 1, CURRENT_DATE + 1, FALSE, '00000000021', 103),
     (900022, 'RESERVADO', CURRENT_DATE + 16, CURRENT_DATE + 19, TRUE, '00000000022', 104),
     (900023, 'RESERVADO', CURRENT_DATE + 19, CURRENT_DATE + 23, FALSE, '00000000023', 105),
     (900024, 'RESERVADO', CURRENT_DATE + 22, CURRENT_DATE + 24, TRUE, '00000000024', 106),
-    (900025, 'CANCELADO', CURRENT_DATE + 10, CURRENT_DATE + 13, FALSE, '00000000001', 210),
+    (900025, 'CANCELADO', CURRENT_DATE, CURRENT_DATE + 3, FALSE, '00000000001', 210),
     (900026, 'CANCELADO', CURRENT_DATE + 12, CURRENT_DATE + 15, TRUE, '00000000002', 301),
     (900027, 'CANCELADO', CURRENT_DATE + 14, CURRENT_DATE + 17, FALSE, '00000000003', 302),
     (900028, 'CANCELADO', CURRENT_DATE + 16, CURRENT_DATE + 19, TRUE, '00000000004', 303),
@@ -287,7 +297,7 @@ VALUES
 
 -- 7. CONTA: 30 registros
 -- Uma conta por reserva. Canceladas: contas encerradas sem cobrança.
--- 900017 e 900018 estão em fechamento, com checkout previsto para hoje.
+-- 900017 aberta (RF2) e 900018 em fechamento, com checkout previsto para hoje.
 INSERT INTO CONTA
     (Reserva_ID, Valor_Multa, Status)
 VALUES
@@ -307,7 +317,7 @@ VALUES
     (900014, 0.00, 'ABERTO'),
     (900015, 0.00, 'ABERTO'),
     (900016, 0.00, 'ABERTO'),
-    (900017, 0.00, 'EM FECHAMENTO'),
+    (900017, 0.00, 'ABERTO'),
     (900018, 0.00, 'EM FECHAMENTO'),
     (900019, 0.00, 'ABERTO'),
     (900020, 0.00, 'ABERTO'),
@@ -326,6 +336,8 @@ VALUES
 -- Dois consumos por reserva finalizada e um por reserva em andamento.
 -- Valor é o preço nominal do item, mesmo quando Tudo_incluso = TRUE.
 -- PISCINA identifica a origem do consumo no hotel, não a piscina privativa do quarto.
+-- Repetições de nome E origem para o RF11: água mineral/FRIGOBAR (3),
+-- prato executivo/RESTAURANTE (3), água de coco/PISCINA (2), café espresso/LOUNGE (2).
 INSERT INTO ITENS
     (ID, Nome, Valor, Origem, Data_Hora_Consumo, Conta_Reserva_ID)
 VALUES
@@ -351,21 +363,22 @@ VALUES
     (500020, 'Café com leite', 12.00, 'LOUNGE', (CURRENT_DATE - 2) + TIME '12:15:00', 900010),
     (500021, 'Mix de castanhas', 19.00, 'FRIGOBAR', (CURRENT_DATE - 4) + TIME '18:30:00', 900011),
     (500022, 'Sopa do dia', 32.00, 'RESTAURANTE', (CURRENT_DATE - 3) + TIME '12:15:00', 900011),
-    (500023, 'Salada de frutas', 24.00, 'PISCINA', (CURRENT_DATE - 2) + TIME '18:30:00', 900012),
-    (500024, 'Torta de chocolate', 23.00, 'LOUNGE', (CURRENT_DATE - 1) + TIME '12:15:00', 900012),
-    (500025, 'Suco em caixa', 11.00, 'FRIGOBAR', (CURRENT_DATE - 1) + TIME '18:30:00', 900013),
-    (500026, 'Omelete', 26.00, 'RESTAURANTE', (CURRENT_DATE - 2) + TIME '18:30:00', 900014),
+    (500023, 'Água de coco', 14.00, 'PISCINA', (CURRENT_DATE - 2) + TIME '18:30:00', 900012),
+    (500024, 'Café espresso', 9.00, 'LOUNGE', (CURRENT_DATE - 1) + TIME '12:15:00', 900012),
+    (500025, 'Água mineral 500 ml', 8.50, 'FRIGOBAR', (CURRENT_DATE - 1) + TIME '18:30:00', 900013),
+    (500026, 'Prato executivo', 52.90, 'RESTAURANTE', (CURRENT_DATE - 2) + TIME '18:30:00', 900014),
     (500027, 'Água mineral 500 ml', 8.50, 'PISCINA', (CURRENT_DATE - 3) + TIME '18:30:00', 900015),
     (500028, 'Cookie', 8.50, 'LOUNGE', (CURRENT_DATE - 4) + TIME '18:30:00', 900016),
-    (500029, 'Biscoito salgado', 9.50, 'FRIGOBAR', (CURRENT_DATE - 3) + TIME '18:30:00', 900017),
-    (500030, 'Jantar à la carte', 85.00, 'RESTAURANTE', (CURRENT_DATE - 4) + TIME '18:30:00', 900018);
+    (500029, 'Água mineral 500 ml', 8.50, 'FRIGOBAR', (CURRENT_DATE - 3) + TIME '18:30:00', 900017),
+    (500030, 'Prato executivo', 52.90, 'RESTAURANTE', (CURRENT_DATE - 4) + TIME '18:30:00', 900018);
 
 -- 9. PAGAMENTO: 30 registros
--- 30 transações: 18 nas finalizadas, 6 nas atuais e 6 nas futuras.
+-- 30 transações: 18 nas finalizadas, 6 nas atuais e 6 nas reservadas.
 -- 900001-900006: adiantamento + saldo; 900007-900012: pagamento integral.
--- As demais não canceladas têm adiantamentos parciais.
+-- As demais não canceladas têm adiantamentos parciais, exceto 900016
+-- (bonificação) e 900017 (adiantamento cobrindo todas as diárias).
 -- Valores dos adiantamentos são exemplos, não uma porcentagem obrigatória.
--- BONIFICACAO não é usada porque sua regra financeira não foi definida.
+-- BONIFICACAO segue o crédito somado pelo RF2/RF6, permitindo filtrar no RF8.
 INSERT INTO PAGAMENTO
     (ID, Valor, Forma, Tipo, Data_Hora_Pag, Conta_Reserva_ID)
 VALUES
@@ -390,8 +403,8 @@ VALUES
     (700019, 250.00, 'DEBITO', 'ADIANTAMENTO', (CURRENT_DATE - 6) + TIME '09:00:00', 900013),
     (700020, 275.00, 'DINHEIRO', 'ADIANTAMENTO', (CURRENT_DATE - 7) + TIME '09:00:00', 900014),
     (700021, 300.00, 'PIX', 'ADIANTAMENTO', (CURRENT_DATE - 8) + TIME '09:00:00', 900015),
-    (700022, 325.00, 'CREDITO', 'ADIANTAMENTO', (CURRENT_DATE - 9) + TIME '09:00:00', 900016),
-    (700023, 350.00, 'DEBITO', 'ADIANTAMENTO', (CURRENT_DATE - 8) + TIME '09:00:00', 900017),
+    (700022, 325.00, 'CREDITO', 'BONIFICACAO', (CURRENT_DATE - 3) + TIME '09:00:00', 900016),
+    (700023, 2550.00, 'DEBITO', 'ADIANTAMENTO', (CURRENT_DATE - 8) + TIME '09:00:00', 900017),
     (700024, 375.00, 'DINHEIRO', 'ADIANTAMENTO', (CURRENT_DATE - 9) + TIME '09:00:00', 900018),
     (700025, 400.00, 'PIX', 'ADIANTAMENTO', (CURRENT_DATE - 5) + TIME '09:00:00', 900019),
     (700026, 425.00, 'CREDITO', 'ADIANTAMENTO', (CURRENT_DATE - 5) + TIME '09:00:00', 900020),
@@ -531,7 +544,8 @@ BEGIN
            OR (Situacao = 'FINALIZADO' AND Check_out > CURRENT_DATE)
            OR (Situacao = 'EM ANDAMENTO' AND
                (Check_in > CURRENT_DATE OR Check_out < CURRENT_DATE))
-           OR (Situacao = 'RESERVADO' AND Check_in <= CURRENT_DATE)
+           -- 900021 permanece reservada com entrada vencida para testar o RF5.
+           OR (Situacao = 'RESERVADO' AND Check_in < CURRENT_DATE AND ID <> 900021)
     ) THEN
         RAISE EXCEPTION 'Datas incompatíveis com a situação da reserva.';
     END IF;
@@ -669,6 +683,15 @@ SELECT Status, COUNT(*) AS quantidade
 FROM QUARTO
 GROUP BY Status
 ORDER BY Status;
+
+-- RELATÓRIO 5: itens agrupados por nome e origem, como no RF11.
+-- Período da carga: de CURRENT_DATE - 42 até CURRENT_DATE.
+SELECT Nome, Origem, COUNT(*) AS quantidade_consumida,
+       SUM(Valor)::NUMERIC(15,2) AS valor_total
+FROM ITENS
+WHERE Data_Hora_Consumo::DATE BETWEEN CURRENT_DATE - 42 AND CURRENT_DATE
+GROUP BY Nome, Origem
+ORDER BY quantidade_consumida DESC, valor_total DESC;
 
 DROP VIEW resumo_contas_carga_hotel;
 COMMIT;
