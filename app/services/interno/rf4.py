@@ -2,11 +2,18 @@ from datetime import date, timedelta
 import asyncpg
 from fastapi import HTTPException, status
 
+
 async def rf4_calcular_manutencao(
     conn: asyncpg.Connection,
-    quarto_id: int, 
+    quarto_id: int,
     limite_dias_uso: int = 15,
 ) -> date:
+    if limite_dias_uso <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="O limite de dias de uso deve ser maior que zero.",
+        )
+
     sql_consulta = """
         SELECT
             Q.num_id,
@@ -16,6 +23,7 @@ async def rf4_calcular_manutencao(
         LEFT JOIN RESERVA AS R
             ON Q.num_id = R.quarto_id
             AND R.situacao IN ('FINALIZADO', 'EM ANDAMENTO')
+            AND R.check_out > R.check_in
         WHERE Q.num_id = $1
         GROUP BY Q.num_id
     """

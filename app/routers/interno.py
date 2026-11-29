@@ -48,7 +48,7 @@ async def atualizar_status_quarto(
     )
     return {
         "quarto_id": quarto_id,
-        "novo_status": novo_status.upper(),
+        "novo_status": novo_status.strip().upper(),
         "detail": "Status atualizado com sucesso.",
     }
 
