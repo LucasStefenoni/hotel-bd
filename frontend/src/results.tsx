@@ -1,4 +1,5 @@
 import { DoorOpen } from 'lucide-react';
+import { ResultInsights } from './charts';
 const labels: Record<string, string> = {
   id: 'ID', num_id: 'Quarto', user_id: 'Reserva', quarto_id: 'Quarto', reserva_id: 'Reserva',
   hospede_id: 'Hóspede', tipo_quarto: 'Categoria', preco_diaria: 'Diária', data_man: 'Próxima manutenção',
@@ -22,12 +23,24 @@ function display(value: unknown, key = ''): string {
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').reverse().join('/');
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
-export function Result({ data }: { data: unknown }) {
+export function Result({ data, operationId }: { data: unknown; operationId?: string }) {
   if (Array.isArray(data)) {
     if (!data.length) return <div className="empty"><DoorOpen size={28}/><h3>Nenhum registro encontrado.</h3><p>A API não retornou resultados para os parâmetros enviados.</p></div>;
     const columns = Array.from(new Set(data.flatMap(row => typeof row === 'object' && row !== null ? Object.keys(row) : ['resultado'])));
-    return <div className="api-table"><table><thead><tr>{columns.map(column => <th key={column}>{label(column)}</th>)}</tr></thead><tbody>{data.map((row, index) => <tr key={index}>{columns.map(column => <td key={column}>{display(typeof row === 'object' && row !== null ? row[column] : row, column)}</td>)}</tr>)}</tbody></table><div className="table-footer">{data.length} {data.length === 1 ? 'registro retornado' : 'registros retornados'} pela API</div></div>;
+    return (
+      <>
+        <ResultInsights operationId={operationId} data={data} />
+        <div className="api-table"><table><thead><tr>{columns.map(column => <th key={column}>{label(column)}</th>)}</tr></thead><tbody>{data.map((row, index) => <tr key={index}>{columns.map(column => <td key={column}>{display(typeof row === 'object' && row !== null ? row[column] : row, column)}</td>)}</tr>)}</tbody></table><div className="table-footer">{data.length} {data.length === 1 ? 'registro retornado' : 'registros retornados'} pela API</div></div>
+      </>
+    );
   }
-  if (typeof data === 'object' && data !== null) return <dl className="api-summary">{Object.entries(data).map(([key, value]) => <div key={key}><dt>{label(key)}</dt><dd>{display(value, key)}</dd></div>)}</dl>;
+  if (typeof data === 'object' && data !== null) {
+    return (
+      <>
+        <ResultInsights operationId={operationId} data={data} />
+        <dl className="api-summary">{Object.entries(data).map(([key, value]) => <div key={key}><dt>{label(key)}</dt><dd>{display(value, key)}</dd></div>)}</dl>
+      </>
+    );
+  }
   return <p className="api-message">{display(data)}</p>;
 }
