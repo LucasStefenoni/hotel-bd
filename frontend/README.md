@@ -40,7 +40,11 @@ A documentação está em [http://localhost:5173/api/docs](http://localhost:5173
 
 ## Comportamento
 
-- Sem dados fictícios, filtros de registros, rankings ou cálculos financeiros no navegador. Consultas são executadas explicitamente pelos formulários.
+- Sem dados fictícios, filtros de registros, rankings ou cálculos financeiros no navegador. Cada busca envia os filtros à API, que executa a consulta no PostgreSQL.
+- Consultas GET carregam automaticamente ao abrir, quando os campos obrigatórios estão válidos. A área Pagamentos abre em Consultar pagamentos e lista todos os pagamentos sem filtros. Consultas com datas ou identificadores obrigatórios aguardam o preenchimento.
+- Digitar dispara uma nova consulta após 350 ms sem alterações; selecionar opções ou datas atualiza imediatamente. Limpar filtros restaura os valores iniciais e consulta novamente. O botão de consulta continua disponível para atualização manual imediata.
+- Os campos continuam editáveis durante a consulta. A tabela anterior permanece visível, identificada como em atualização, até a chegada do novo resultado. Alterar filtros ou sair da operação cancela a requisição pendente e descarta respostas antigas. A digitação não altera as regras dos filtros: IDs continuam usando igualdade no SQL.
+- A espera reduz a frequência de requisições; abortar no navegador não garante interromper uma query já iniciada no servidor. As rotas atuais retornam todos os registros correspondentes, sem paginação. Para grandes volumes, é recomendável adicionar paginação no servidor e avaliar índices com os planos reais das consultas.
 - Campos vazios são omitidos. O cliente envia somente os parâmetros aceitos pela rota, respeitando query, path e JSON body. Resultados mantêm as linhas e a ordem retornadas pelo back-end.
 - Datas, moedas e booleanos recebem somente formatação de exibição.
 - Respostas vazias, falhas HTTP/validação e indisponibilidade aparecem na interface. A última URL executada aparece junto ao resultado.
